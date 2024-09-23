@@ -1,5 +1,3 @@
-#!/bin/bash -i 
-
 unset LD_LIBRARY_PATH
 
 # >>> conda initialize >>>
