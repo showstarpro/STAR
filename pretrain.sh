@@ -1,3 +1,5 @@
+conda activate mam
+
 torchrun --standalone --nproc_per_node=4 --master_port 1221 main_pretrain.py \
     --batch_size 512 \
     --model arm_base_pz16 \
