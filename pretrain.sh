@@ -1,3 +1,5 @@
+#!/bin/bash -i 
+
 conda activate mam
 
 torchrun --standalone --nproc_per_node=4 --master_port 1221 main_pretrain.py \
