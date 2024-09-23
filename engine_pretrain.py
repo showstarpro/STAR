@@ -39,7 +39,7 @@ def train_one_epoch(model: torch.nn.Module,
         samples = samples.to(device, non_blocking=True)
         with torch.cuda.amp.autocast(dtype=torch.bfloat16):
             loss_pre = model(samples)
-        loss = loss_pre.mean()
+        loss = loss_pre
         loss_value = loss.item()
 
         if not math.isfinite(loss_value):
