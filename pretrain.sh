@@ -17,8 +17,8 @@ unset __conda_setup
 
 conda activate mam
 
-torchrun --standalone --nproc_per_node=4 --master_port 1221 main_pretrain.py \
-    --batch_size 512 \
+torchrun --standalone --nproc_per_node=8 --master_port 1221 main_pretrain.py \
+    --batch_size 256 \
     --model arm_base_pz16 \
     --norm_pix_loss \
     --epochs 200 \
@@ -28,7 +28,7 @@ torchrun --standalone --nproc_per_node=4 --master_port 1221 main_pretrain.py \
 
 cd ./Finetuning
 
-torchrun --standalone --nproc_per_node 8 main_finetune.py --batch_size 256 \
+torchrun --standalone --nproc_per_node 8 main_finetune.py --batch_size 128 \
     --model arm_base_pz16 --finetune ../mix_4/checkpoint-199.pth \
     --epochs 100 --global_pool True \
     --blr 5e-4 --layer_decay 0.65 --ema_decay 0.99992 \
