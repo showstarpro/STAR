@@ -22,4 +22,4 @@ while True:
     g = g * g
     h = h * h
     time.sleep(0.01)
-    # print('Allocated:', round(torch.cuda.memory_allocated(0) / 1024 ** 3, 1), 'GB')
+    print('Allocated:', round(torch.cuda.memory_allocated(0) / 1024 ** 3, 1), 'GB')
