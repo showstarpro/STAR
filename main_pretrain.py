@@ -147,7 +147,7 @@ def main(args):
     )
     
     # define the model
-    model = models_eso.__dict__[args.model](norm_pix_loss=args.norm_pix_loss)
+    model = models_mix.__dict__[args.model](norm_pix_loss=args.norm_pix_loss)
     model.to(device)
 
     model_without_ddp = model
