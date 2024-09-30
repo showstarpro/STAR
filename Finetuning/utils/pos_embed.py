@@ -83,7 +83,9 @@ def interpolate_pos_embed(model, checkpoint_model):
         # height (== width) for the new position embedding
         new_size = int(num_patches ** 0.5)
         # class_token and dist_token are kept unchanged
-        extra_tokens = torch.zeros((1, 1, embedding_size))
+        # extra_tokens = torch.zeros((1, 1, embedding_size))
+        extra_tokens = pos_embed_checkpoint[:, :1, :]
+        pos_embed_checkpoint = pos_embed_checkpoint[:, 1:, :]
         if orig_size != new_size:
             print("Position interpolate from %dx%d to %dx%d" % (orig_size, orig_size, new_size, new_size))
             # only the position tokens are interpolated
