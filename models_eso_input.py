@@ -374,7 +374,7 @@ class VisionMamba(nn.Module):
         # self.eso_pred = Mlp(self.dec_embed_dim * 4, hidden_features=self.dec_embed_dim , out_features=self.dec_embed_dim )
 
         # add pos embedding for the new ESO
-        self.eso_pos_embed = nn.Parameter(torch.zeros(1, 4, self.embed_dim), requires_grad=False)
+        # self.eso_pos_embed = nn.Parameter(torch.zeros(1, 4, self.embed_dim), requires_grad=False)
 
         ## add eso for input 
         self.eso_token = nn.Parameter(torch.zeros(1, 1, self.embed_dim))
@@ -390,8 +390,8 @@ class VisionMamba(nn.Module):
             self.dec_pos_embed.data.copy_(torch.from_numpy(dec_pos_embed).float().unsqueeze(0))
 
             # init the pos embedding for the new ESO
-            eso_pos_embed = get_1d_sincos_pos_embed(self.eso_pos_embed.shape[-1], 4)
-            self.eso_pos_embed.data.copy_(torch.from_numpy(eso_pos_embed).float().unsqueeze(0))
+            # eso_pos_embed = get_1d_sincos_pos_embed(self.eso_pos_embed.shape[-1], 4)
+            # self.eso_pos_embed.data.copy_(torch.from_numpy(eso_pos_embed).float().unsqueeze(0))
             #####
 
         trunc_normal_(self.ar_token, std=.02)
@@ -463,12 +463,12 @@ class VisionMamba(nn.Module):
         x = x + self.pos_embed
 
         ### add eso pos 
-        eso_pos_embed = torch.repeat_interleave(self.eso_pos_embed, repeats=N, dim=1)
+        # eso_pos_embed = torch.repeat_interleave(self.eso_pos_embed, repeats=N, dim=1)
 
         assert B % 4 == 0
         x = x.reshape(int(B/4), -1, C)
 
-        x = x + eso_pos_embed
+        # x = x + eso_pos_embed
 
         x = x.reshape(B, -1, C)
 
