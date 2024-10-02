@@ -18,7 +18,7 @@ unset __conda_setup
 conda activate mam
 
 torchrun --standalone --nproc_per_node=8 --master_port 1221 main_pretrain.py \
-    --batch_size 512 \
+    --batch_size 1024 \
     --accum_iter 1 \
     --model arm_base_pz16 \
     --norm_pix_loss \
