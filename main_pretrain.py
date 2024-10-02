@@ -25,6 +25,7 @@ from utils.misc import NativeScalerWithGradNormCount as NativeScaler
 import models_pretrain
 import models_mix
 import models_eso
+import models_mix_cl
 
 from engine_pretrain import train_one_epoch
 
@@ -147,7 +148,7 @@ def main(args):
     )
     
     # define the model
-    model = models_mix.__dict__[args.model](norm_pix_loss=args.norm_pix_loss)
+    model = models_mix_cl.__dict__[args.model](norm_pix_loss=args.norm_pix_loss)
     model.to(device)
 
     model_without_ddp = model
@@ -156,7 +157,7 @@ def main(args):
     eff_batch_size = args.batch_size * args.accum_iter * misc.get_world_size()
     
     if args.lr is None:  # only base_lr is specified
-        args.lr = args.blr * eff_batch_size / 256 / 4
+        args.lr = args.blr * eff_batch_size / 256 /4 
 
     print("base lr: %.2e" % (args.lr * 256 / eff_batch_size))
     print("actual lr: %.2e" % args.lr)
