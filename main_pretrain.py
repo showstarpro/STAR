@@ -94,7 +94,13 @@ def get_args_parser():
     parser.add_argument('--dist_on_itp', action='store_true')
     parser.add_argument('--dist_url', default='env://',
                         help='url used to set up distributed training')
-
+    
+    ## add new parameters
+    parser.add_argument('--alpha', default=1, type=float,
+                        help='alpha for loss_eso')
+    parser.add_argument('--loss_type', default='cl', type=str,
+                        help='loss of model to train')
+    
 
     return parser
 

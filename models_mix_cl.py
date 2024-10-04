@@ -594,7 +594,7 @@ class VisionMamba(nn.Module):
         loss = (pred - target) ** 2
         return loss
     
-    def eso_loss(self, features_eso):
+    def eso_loss(self, features_eso, loss_type):
         B, L, D, _ =features_eso.shape
         features_eso = features_eso.reshape(B, L, -1).view(B, -1)
         features_eso = self.eso_pred(features_eso)
@@ -608,41 +608,45 @@ class VisionMamba(nn.Module):
 
 
         # # 2、eso = 0
-        # eso = torch.zeros_like(features_eso)
-        # loss = (features_eso - eso) ** 2
-        # loss = loss.mean()
+        if loss_type == 'zero':
+            eso = torch.zeros_like(features_eso)
+            loss = (features_eso - eso) ** 2
+            loss = loss.mean()
 
         # 4. simclrloss 
-        local_batch_size = features_eso.size(0)
-        features_eso_k = all_gather_batch_with_grad([features_eso])[0]
+        if loss_type == 'cl':
+            local_batch_size = features_eso.size(0)
+            features_eso_k = all_gather_batch_with_grad([features_eso])[0]
 
-        if local_batch_size != self.last_local_batch_size:
-            self.labels = local_batch_size * get_rank() + torch.arange(
-                local_batch_size, device=features_eso.device
-            )
-            total_batch_size = local_batch_size * get_world_size()
-            self.masks = F.one_hot(self.labels, total_batch_size) * 1e9
-            self.last_local_batch_size = local_batch_size
+            if local_batch_size != self.last_local_batch_size:
+                self.labels = local_batch_size * get_rank() + torch.arange(
+                    local_batch_size, device=features_eso.device
+                )
+                total_batch_size = local_batch_size * get_world_size()
+                self.masks = F.one_hot(self.labels, total_batch_size) * 1e9
+                self.last_local_batch_size = local_batch_size
 
 
-        logits_a = torch.matmul(features_eso, features_eso_k.transpose(0, 1)) / self.tau
-        logits_aa = logits_a - self.masks
-        
-        loss = F.cross_entropy(torch.cat([logits_a, logits_aa], dim=1), self.labels)
+            logits_a = torch.matmul(features_eso, features_eso_k.transpose(0, 1)) / self.tau
+            logits_aa = logits_a - self.masks
+            
+            # loss = F.cross_entropy(torch.cat([logits_a, logits_aa], dim=1), self.labels)
+            loss = F.cross_entropy(logits_a, self.labels)
+
 
         return loss
 
 
-    def forward(self, x, inference_params=None):
+    def forward(self, x, args=None, inference_params=None):
         labels = x.clone()
         x, features_eso = self.forward_features(x, inference_params)
         x = self.forward_decoder(x, self.dec_pos_embed)
         loss = self.forward_loss(labels, x)
         loss = loss.mean(-1).mean(0).mean()
 
-        loss_eso = self.eso_loss(features_eso)
-        loss = loss + loss_eso
-        return loss
+        loss_eso = self.eso_loss(features_eso, args.loss_type)
+        loss_total = loss + args.alpha * loss_eso
+        return loss_total, loss, loss_eso
 
 @register_model
 def arm_base_pz16(pretrained=False, **kwargs):
