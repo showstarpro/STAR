@@ -602,9 +602,10 @@ class VisionMamba(nn.Module):
         features_eso = F.normalize(features_eso, dim=-1, p=2)
 
         # # 1、 mean loss
-        # eso_mean = features_eso.mean(0)
-        # loss = (features_eso - eso_mean) ** 2
-        # loss = loss.mean()
+        if loss_type == 'mean':
+            eso_mean = features_eso.mean(0)
+            loss = (features_eso - eso_mean) ** 2
+            loss = loss.mean()
 
 
         # # 2、eso = 0
