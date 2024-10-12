@@ -594,12 +594,14 @@ class VisionMamba(nn.Module):
         loss = (pred - target) ** 2
         return loss
     
-    def eso_loss(self, features_eso, loss_type):
+    def eso_loss(self, features_eso, args):
+        loss_type = args.loss_type
         B, L, D, _ =features_eso.shape
         features_eso = features_eso.reshape(B, L, -1).view(B, -1)
-        features_eso = self.eso_pred(features_eso)
+        if args.head == True:
+            features_eso = self.eso_pred(features_eso)
 
-        features_eso = F.normalize(features_eso, dim=-1, p=2)
+            features_eso = F.normalize(features_eso, dim=-1, p=2)
 
         # # 1、 mean loss
         if loss_type == 'mean':
@@ -645,7 +647,7 @@ class VisionMamba(nn.Module):
         loss = self.forward_loss(labels, x)
         loss = loss.mean(-1).mean(0).mean()
 
-        loss_eso = self.eso_loss(features_eso, args.loss_type)
+        loss_eso = self.eso_loss(features_eso, args)
         loss_total = loss + args.alpha * loss_eso
         return loss_total, loss, loss_eso
 

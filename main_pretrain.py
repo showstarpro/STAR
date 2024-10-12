@@ -101,6 +101,8 @@ def get_args_parser():
     parser.add_argument('--loss_type', default='cl', type=str,
                         help='loss of model to train')
     
+    parser.add_argument('--head', default=False, type=bool,
+                        help='loss of model to train')
 
     return parser
 
