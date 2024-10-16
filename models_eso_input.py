@@ -379,7 +379,7 @@ class VisionMamba(nn.Module):
         ## add eso for input 
         # In cluster, all is zero.
         self.eso_embedding = torch.nn.Embedding(1, self.embed_dim) 
-        self.eso_token = nn.Parameter(self.eso_embedding(torch.zeros(1, dtype=int)).unsqueeze(0))
+        # self.eso_token = (self.eso_embedding(nn.Parameter(torch.zeros(1, dtype=int), requires_grad=False)).unsqueeze(0))
 
         # original init
         self.patch_embed.apply(segm_init_weights)
@@ -397,6 +397,7 @@ class VisionMamba(nn.Module):
             #####
 
         trunc_normal_(self.ar_token, std=.02)
+        nn.init.normal_(self.eso_embedding.weight, std=0.02)
         # mamba init
         self.apply(
             partial(
@@ -456,7 +457,7 @@ class VisionMamba(nn.Module):
 
         B, _, _ = x.shape
         ### add eso for input 
-        eso_tokens = self.eso_token.repeat(B, 1, 1)
+        eso_tokens = self.eso_embedding(torch.zeros(1, dtype=int).to(x.device)).unsqueeze(0).repeat(B, 1, 1)
         x = torch.cat([eso_tokens, x], dim=1)
         ####
 
@@ -595,8 +596,8 @@ class VisionMamba(nn.Module):
         target = target.reshape(B, H, W, C)
         target = rearrange(target, "b (h p1) (w p2) c -> b (h w) (p1 p2) c", p1=4, p2=4)
         target = target.reshape(B, -1, C)
-        eso = self.eso_token.repeat(B, 16, 1) ## 多尝试 1) zero 2) 存在方差波动的，mean 聚类 
-        
+        eso = self.eso_embedding(torch.zeros(1, dtype=int).to(target.device)).unsqueeze(0).repeat(B, 16, 1) ## 多尝试 1) zero 2) 存在方差波动的，mean 聚类 
+
         target = torch.cat([target, eso], dim=1)
         loss = (pred - target) ** 2
         return loss
