@@ -408,7 +408,7 @@ class VisionMamba(nn.Module):
         )
         self.dec_block.apply(self.atten_init_weights)
         # 196
-        self.register_buffer("mask", self.mask_generate(40, 16))
+        self.register_buffer("mask", self.mask_generate(20, 16))
     def mask_generate(self, segment, tokens_per_segment):
         mask = torch.tril(torch.ones((segment, segment), dtype=torch.float))
         mask = mask.masked_fill(mask == 0, float('-inf')).masked_fill(mask == 1, 0)
@@ -458,12 +458,21 @@ class VisionMamba(nn.Module):
         B, _, _ = x.shape
         ### add eso for input 
         eso_tokens = self.eso_embedding(torch.zeros(1, dtype=int).to(x.device)).unsqueeze(0).repeat(B, 1, 1)
-        x = torch.cat([eso_tokens, x], dim=1)
+        x_row_f = torch.cat([eso_tokens, x], dim=1)
         ####
 
+        # bidirectional scanning
+        # row_b
+        x_row_b = torch.cat([eso_tokens, x.flip(1)], dim=1)
 
-        B, N, C = x.shape
-        x = x + self.pos_embed
+        # column_f
+        # column_b
+
+
+        B, N, C = x_row_f.shape
+        x_row_f = x_row_f + self.pos_embed
+
+        x_row_b = x_row_b + self.pos_embed
 
         # ### add eso pos 
         # eso_pos_embed = torch.repeat_interleave(self.eso_pos_embed, repeats=N, dim=1)
@@ -478,14 +487,23 @@ class VisionMamba(nn.Module):
         # #### 
 
         ## separate eso_tokens
-        eso_tokens = x [:, :1, :]
-        x = x[:, 1:, :]
+        eso_tokens_row_f = x_row_f[:, :1, :]
+        x_row_f = x_row_f[:, 1:, :]
 
-        B, N, C = x.shape
-        x = self.pos_drop(x)
+        eso_tokens_row_b = x_row_b[:, :1, :]
+        x_row_b = x_row_b[:, 1:, :] 
+
+
+
+        B, N, C = x_row_f.shape
+        x_row_f = self.pos_drop(x_row_f)
+        x_row_b = self.pos_drop(x_row_b)
         H,W = int(np.sqrt(N)), int(np.sqrt(N))
-        x = x.reshape(B, H, W, C)
-        x = rearrange(x, "b (h p1) (w p2) c -> b (h w) (p1 p2) c", p1=4, p2=4)
+        x_row_f = x_row_f.reshape(B, H, W, C)
+        x_row_f = rearrange(x_row_f, "b (h p1) (w p2) c -> b (h w) (p1 p2) c", p1=4, p2=4)
+
+        x_row_b = x_row_b.reshape(B, H, W, C)
+        x_row_b = rearrange(x_row_b, "b (h p1) (w p2) c -> b (h w) (p1 p2) c", p1=4, p2=4)
         # avoid information leak
         # x = torch.cat([x, x[:, :, -2:]], dim=2)
         # mamba impl
@@ -494,15 +512,19 @@ class VisionMamba(nn.Module):
 
         #------------------------------
         # extend the sequence legth
-        hidden_states = x.reshape(B, -1, C)
+        hidden_states_row_f = x_row_f.reshape(B, -1, C)
+        hidden_states_row_b = x_row_b.reshape(B, -1, C)
 
         ## add eso_tokens
-        eso_tokens = eso_tokens.repeat(1, 16, 1)
-        hidden_states = torch.cat([eso_tokens, hidden_states], dim=1)
+        eso_tokens_row_f = eso_tokens_row_f.repeat(1, 16, 1)
+        eso_tokens_row_f = self.pos_drop(eso_tokens_row_f)
+        hidden_states_row_f = torch.cat([eso_tokens_row_f, hidden_states_row_f], dim=1)
 
+        eso_tokens_row_b = eso_tokens_row_b.repeat(1, 16, 1)
+        eso_tokens_row_b = self.pos_drop(eso_tokens_row_b)
+        hidden_states_row_b = torch.cat([eso_tokens_row_b, hidden_states_row_b], dim=1)
 
-        assert B % 4 == 0
-        hidden_states = hidden_states.reshape(int(B/4), -1 , C) 
+        hidden_states = torch.cat([hidden_states_row_f, hidden_states_row_f], dim=1)
         #------------------------------
         features = []
         count=0
@@ -521,7 +543,7 @@ class VisionMamba(nn.Module):
         #------------------------------
         # extend the sequence legth
         batch_size, _, dim = features.shape
-        features = features.reshape(batch_size*4, -1, dim)
+        features = features.reshape(batch_size*2, -1, dim)
         #------------------------------
 
         # ### separate the eso_featrues
@@ -533,16 +555,16 @@ class VisionMamba(nn.Module):
         features = features.reshape(B, 10, N//10, C)
         
         features = features.reshape(B, -1, C)
-        features = features.reshape(int(B//4), -1 , C)
+        features = features.reshape(int(B//2), -1 , C)
         B, N, C = features.shape
-        assert N==16*4*10
+        assert N==16*2*10
 
         return features.reshape(B, N, C//4, 4)
 
     def forward_decoder(self, latent_ar, decoder_pos_embed):
         # embed tokens
         B, N, C, depth = latent_ar.shape
-        B = B * 4
+        B = B * 2
 
         ar_token = self.ar_token + decoder_pos_embed
 
@@ -558,7 +580,7 @@ class VisionMamba(nn.Module):
         ## add eso for decoder
         eso_token = eso_token.repeat(B, 16, 1)
         ar_token = torch.cat([ar_token, eso_token], dim=1)
-        ar_token = ar_token.reshape(int(B//4), -1, C)
+        ar_token = ar_token.reshape(int(B//2), -1, C)
 
         # apply Transformer blocks
         count = 0
@@ -568,7 +590,7 @@ class VisionMamba(nn.Module):
         ar_token = self.ar_norm(ar_token)
         ar_token = self.ar_pred(ar_token)
         B, N, C = ar_token.shape
-        ar_token = ar_token.reshape(int(B*4), -1, C)
+        # ar_token = ar_token.reshape(int(B*2), -1, C)
         return ar_token
 
     def patchify(self, imgs):
@@ -598,7 +620,11 @@ class VisionMamba(nn.Module):
         target = target.reshape(B, -1, C)
         eso = self.eso_embedding(torch.zeros(1, dtype=int).to(target.device)).unsqueeze(0).repeat(B, 16, 1) ## 多尝试 1) zero 2) 存在方差波动的，mean 聚类 
 
-        target = torch.cat([target, eso], dim=1)
+        target_row_f = torch.cat([target, eso], dim=1)
+        target_row_b = torch.cat([target.flip(1), eso], dim=1)
+
+        target = torch.cat([target_row_f, target_row_b], dim=1)
+
         loss = (pred - target) ** 2
         return loss
     
