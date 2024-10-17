@@ -40,6 +40,8 @@ class Mlp(nn.Module):
         self.fc1 = nn.Linear(in_features, hidden_features)
         self.act = act_layer()
         self.fc2 = nn.Linear(hidden_features, out_features)
+        # self.fc2 = nn.Linear(hidden_features, hidden_features)
+        # self.fc3 = nn.Linear(hidden_features, out_features)
         self.drop = nn.Dropout(drop)
 
     def forward(self, x):
@@ -47,6 +49,9 @@ class Mlp(nn.Module):
         x = self.act(x)
         x = self.drop(x)
         x = self.fc2(x)
+        # x = self.act(x)
+        # x = self.drop(x)
+        # x = self.fc3(x)
         x = self.drop(x)
         return x
 
@@ -370,15 +375,16 @@ class VisionMamba(nn.Module):
 
 
         # add MLP
-        # self.eso_norm = nn.LayerNorm(self.dec_embed_dim * 4)
-        # self.eso_pred = Mlp(self.dec_embed_dim * 4, hidden_features=self.dec_embed_dim , out_features=self.dec_embed_dim )
+        self.eso_norm = nn.LayerNorm(self.dec_embed_dim * 4)
+        self.eso_pred = Mlp(self.dec_embed_dim * 4, hidden_features=self.dec_embed_dim , out_features=self.dec_embed_dim )
 
         # add pos embedding for the new ESO
         self.eso_pos_embed = nn.Parameter(torch.zeros(1, 4, self.embed_dim), requires_grad=False)
 
-        ## add eso for input 
+        ## add eso for input
         # In cluster, all is zero.
-        self.eso_embedding = torch.nn.Embedding(1, self.embed_dim) 
+        self.eso_embedding = torch.nn.Embedding(1, self.embed_dim)
+        self.eso_embpre = torch.nn.Embedding(1, self.dec_embed_dim)
         # self.eso_token = (self.eso_embedding(nn.Parameter(torch.zeros(1, dtype=int), requires_grad=False)).unsqueeze(0))
 
         # original init
@@ -408,7 +414,7 @@ class VisionMamba(nn.Module):
         )
         self.dec_block.apply(self.atten_init_weights)
         # 196
-        self.register_buffer("mask", self.mask_generate(40, 16))
+        self.register_buffer("mask", self.mask_generate(36, 16))
     def mask_generate(self, segment, tokens_per_segment):
         mask = torch.tril(torch.ones((segment, segment), dtype=torch.float))
         mask = mask.masked_fill(mask == 0, float('-inf')).masked_fill(mask == 1, 0)
@@ -531,22 +537,23 @@ class VisionMamba(nn.Module):
 
         B, N, C = features.shape
         features = features.reshape(B, 10, N//10, C)
-        
+        features_eso = features[:, -1:]
+        features = features[:, :-1]
         features = features.reshape(B, -1, C)
-        features = features.reshape(int(B//4), -1 , C)
+        # features = features.reshape(int(B//4), -1 , C)
         B, N, C = features.shape
-        assert N==16*4*10
+        assert N==16*9
 
-        return features.reshape(B, N, C//4, 4)
+        return features.reshape(B, N, C//4, 4), features_eso
 
     def forward_decoder(self, latent_ar, decoder_pos_embed):
         # embed tokens
         B, N, C, depth = latent_ar.shape
-        B = B * 4
+        # B = B * 4
 
         ar_token = self.ar_token + decoder_pos_embed
 
-        eso_token = ar_token[:, :1, :]
+        # eso_token = ar_token[:, :1, :]
         ar_token = ar_token[:, 1:, :]
 
         H, W = int(np.sqrt(ar_token.shape[1])), int(np.sqrt(ar_token.shape[1]))
@@ -556,14 +563,14 @@ class VisionMamba(nn.Module):
         ar_token = ar_token.repeat(B,1,1)
 
         ## add eso for decoder
-        eso_token = eso_token.repeat(B, 16, 1)
-        ar_token = torch.cat([ar_token, eso_token], dim=1)
+        # eso_token = eso_token.repeat(B, 16, 1)
+        # ar_token = torch.cat([ar_token, eso_token], dim=1)
         ar_token = ar_token.reshape(int(B//4), -1, C)
 
         # apply Transformer blocks
         count = 0
         for blk in self.dec_block:
-            ar_token = blk(ar_token, latent_ar[:, :, :, count], self.mask)
+            ar_token = blk(ar_token, latent_ar[:, :, :, count],self.mask)
             count += 1
         ar_token = self.ar_norm(ar_token)
         ar_token = self.ar_pred(ar_token)
@@ -596,17 +603,17 @@ class VisionMamba(nn.Module):
         target = target.reshape(B, H, W, C)
         target = rearrange(target, "b (h p1) (w p2) c -> b (h w) (p1 p2) c", p1=4, p2=4)
         target = target.reshape(B, -1, C)
-        eso = self.eso_embedding(torch.zeros(1, dtype=int).to(target.device)).unsqueeze(0).repeat(B, 16, 1) ## 多尝试 1) zero 2) 存在方差波动的，mean 聚类 
+        # eso = self.eso_embedding(torch.zeros(1, dtype=int).to(target.device)).unsqueeze(0).repeat(B, 16, 1) ## 多尝试 1) zero 2) 存在方差波动的，mean 聚类 
 
-        target = torch.cat([target, eso], dim=1)
+        # target = torch.cat([target, eso], dim=1)
         loss = (pred - target) ** 2
         return loss
     
     def eso_loss(self, features_eso):
         B, L, D, _ =features_eso.shape
-        # features_eso = features_eso.reshape(B, L, -1)
-        # features_eso = self.eso_norm(features_eso)
-        # features_eso = self.eso_pred(features_eso)
+        features_eso = features_eso.reshape(B, L*D, -1)
+        features_eso = self.eso_norm(features_eso)
+        features_eso = self.eso_pred(features_eso)
 
         # # 1、 mean loss
         # eso_mean = features_eso.mean(0)
@@ -615,7 +622,8 @@ class VisionMamba(nn.Module):
 
 
         # # 2、eso = 0
-        eso = torch.zeros_like(features_eso)
+        # eso = torch.zeros_like(features_eso)
+        eso = self.eso_embpre(torch.zeros(1, dtype=int).to(features_eso.device)).unsqueeze(0).repeat(B, 16, 1)
         loss = (features_eso - eso) ** 2
         loss = loss.mean()
  
@@ -631,14 +639,14 @@ class VisionMamba(nn.Module):
 
     def forward(self, x, inference_params=None):
         labels = x.clone()
-        features = self.forward_features(x, inference_params)
+        features, features_eso = self.forward_features(x, inference_params)
         pred = self.forward_decoder(features, self.dec_pos_embed)
 
         loss = self.forward_loss(labels, pred)
         loss = loss.mean(-1).mean(0).mean()
 
-        # loss_eso = self.eso_loss(features_eso)
-        # loss = loss + loss_eso
+        loss_eso = self.eso_loss(features_eso)
+        loss = loss + loss_eso # 调参可能是200
         return loss
 
 @register_model
