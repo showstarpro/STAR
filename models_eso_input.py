@@ -650,7 +650,7 @@ class VisionMamba(nn.Module):
         loss = loss.mean(-1).mean(0).mean()
 
         loss_eso = self.eso_loss(features_eso)
-        loss = loss + loss_eso # 调参可能是200
+        loss = loss + 10*loss_eso # 调参可能是200
         return loss, loss_eso
 
 @register_model
