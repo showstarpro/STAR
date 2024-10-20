@@ -41,7 +41,8 @@ class Mlp(nn.Module):
         self.act = act_layer()
         # self.fc2 = nn.Linear(hidden_features, out_features)
         self.fc2 = nn.Linear(hidden_features, hidden_features)
-        self.fc3 = nn.Linear(hidden_features, out_features)
+        self.fc3 = nn.Linear(hidden_features, hidden_features)
+        self.fc4 = nn.Linear(hidden_features, out_features)
         self.drop = nn.Dropout(drop)
 
     def forward(self, x):
@@ -52,6 +53,9 @@ class Mlp(nn.Module):
         x = self.act(x)
         x = self.drop(x)
         x = self.fc3(x)
+        x = self.act(x)
+        x = self.drop(x)
+        x = self.fc4(x)
         x = self.drop(x)
         return x
 
@@ -647,7 +651,7 @@ class VisionMamba(nn.Module):
 
         loss_eso = self.eso_loss(features_eso)
         loss = loss + loss_eso # 调参可能是200
-        return loss
+        return loss, loss_eso
 
 @register_model
 def arm_base_pz16(pretrained=False, **kwargs):
