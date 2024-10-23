@@ -593,7 +593,7 @@ class VisionMamba(nn.Module):
         target = target.reshape(B, H, W, C)
         target = rearrange(target, "b (h p1) (w p2) c -> b (h w) (p1 p2) c", p1=4, p2=4)
         target = target.reshape(B, -1, C)
-        eso = self.eso_token.repeat(B, 8, 1) ## 多尝试 1) zero 2) 存在方差波动的，mean 聚类 #**
+        eso = self.eso_token.repeat(B, 16, 1) ## 多尝试 1) zero 2) 存在方差波动的，mean 聚类 
         
         target = torch.cat([target, eso], dim=1)
         loss = (pred - target) ** 2
