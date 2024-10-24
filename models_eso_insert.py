@@ -252,7 +252,7 @@ def _init_weights(
     if rescale_prenorm_residual:
         # Reinitialize selected weights subject to the OpenAI GPT-2 Paper Scheme:
         #   > A modified initialization which accounts for the accumulation on the residual path with model depth. Scale
-        #   > the weights of residual layers at initialization by a factor of 1/¡ÌN where N is the # of residual layers.
+        #   > the weights of residual layers at initialization by a factor of 1/âˆšN where N is the # of residual layers.
         #   >   -- GPT-2 :: https://openai.com/blog/better-language-models/
         #
         # Reference (Megatron-LM): https://github.com/NVIDIA/Megatron-LM/blob/main/megatron/model/gpt_model.py
@@ -643,7 +643,7 @@ class VisionMamba(nn.Module):
         target = target.reshape(B, H, W, C)
         target = rearrange(target, "b (h p1) (w p2) c -> b (h w) (p1 p2) c", p1=4, p2=4)
         target = target.reshape(B, -1, C)
-        # eso = self.eso_token.repeat(B, 16, 1) ## ¶à³¢ÊÔ 1) zero 2) ´æÔÚ·½²î²¨¶¯µÄ£¬mean ¾ÛÀà 
+        # eso = self.eso_token.repeat(B, 16, 1) ## å¤šå°è¯• 1) zero 2) å­˜åœ¨æ–¹å·®æ³¢åŠ¨çš„ï¼Œmean èšç±» 
         # target = torch.cat([target, eso], dim=1)
         num_insert = target.shape[1] // self.interval
         y = target.clone()
@@ -662,13 +662,13 @@ class VisionMamba(nn.Module):
         # features_eso = self.eso_norm(features_eso)
         # features_eso = self.eso_pred(features_eso)
 
-        # # 1¡¢ mean loss
+        # # 1ã€ mean loss
         # eso_mean = features_eso.mean(0)
         # loss = (features_eso - eso_mean) ** 2
         # loss = loss.mean()
 
 
-        # # 2¡¢eso = 0
+        # # 2ã€eso = 0
         eso = torch.zeros_like(features_eso)
         loss = (features_eso - eso) ** 2
         loss = loss.mean()
