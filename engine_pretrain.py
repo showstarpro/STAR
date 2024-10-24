@@ -31,16 +31,16 @@ def train_one_epoch(model: torch.nn.Module,
 
     if log_writer is not None:
         print('log_dir: {}'.format(log_writer.log_dir))
-    loss_eso = 0.0
+    # loss_eso = 0.0
     for data_iter_step, (samples, _) in enumerate(metric_logger.log_every(data_loader, print_freq, header)):
         if data_iter_step % accum_iter == 0:
             lr_sched.adjust_learning_rate(optimizer, data_iter_step / len(data_loader) + epoch, args)
 
         samples = samples.to(device, non_blocking=True)
         with torch.cuda.amp.autocast(dtype=torch.bfloat16):
-            loss_pre, eso = model(samples)
+            loss_pre = model(samples)
         loss = loss_pre
-        loss_eso += eso
+        # loss_eso += eso
         loss_value = loss.item()
 
         if not math.isfinite(loss_value):
@@ -69,7 +69,7 @@ def train_one_epoch(model: torch.nn.Module,
             log_writer.add_scalar('train_loss', loss_value_reduce, epoch_1000x)
             log_writer.add_scalar('lr', lr, epoch_1000x)
 
-    print("loss_eso: ",loss_eso)
+    # print("loss_eso: ",loss_eso)
     # gather the stats from all processes
     metric_logger.synchronize_between_processes()
     print("Averaged stats:", metric_logger)
