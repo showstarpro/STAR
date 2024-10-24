@@ -416,7 +416,7 @@ class VisionMamba(nn.Module):
         )
         self.dec_block.apply(self.atten_init_weights)
         # 196
-        self.register_buffer("mask", self.mask_generate(16*12, 16)) #**
+        self.register_buffer("mask", self.mask_generate(8*12, 16)) #**
     
     def get_eso_idx(self, num_patches, eso_token_num, interval):
         n_tokens = num_patches
@@ -538,8 +538,8 @@ class VisionMamba(nn.Module):
         # hidden_states = torch.cat([eso_tokens, hidden_states], dim=1)
         hidden_states = y
 
-        assert B % 16 == 0 #**
-        hidden_states = hidden_states.reshape(int(B/16), -1 , C) #**
+        assert B % 8 == 0 #**
+        hidden_states = hidden_states.reshape(int(B/8), -1 , C) #**
         #------------------------------
         features = []
         count=0
@@ -558,7 +558,7 @@ class VisionMamba(nn.Module):
         #------------------------------
         # extend the sequence legth
         batch_size, _, dim = features.shape
-        features = features.reshape(batch_size*16, -1, dim) #**
+        features = features.reshape(batch_size*8, -1, dim) #**
         #------------------------------
 
         # ### separate the eso_featrues
@@ -570,16 +570,16 @@ class VisionMamba(nn.Module):
         features = features.reshape(B, 12, N//12, C)
         
         features = features.reshape(B, -1, C)
-        features = features.reshape(int(B//16), -1 , C) #**
+        features = features.reshape(int(B//8), -1 , C) #**
         B, N, C = features.shape
-        assert N==16*16*12 #**
+        assert N==16*8*12 #**
 
         return features.reshape(B, N, C//4, 4)
 
     def forward_decoder(self, latent_ar, decoder_pos_embed):
         # embed tokens
         B, N, C, depth = latent_ar.shape
-        B = B * 16 #**
+        B = B * 8 #**
 
         ar_token = self.ar_token + decoder_pos_embed
 
@@ -605,7 +605,7 @@ class VisionMamba(nn.Module):
             if insert_idx <= (ar_token.shape[1] + num_insert * 16):
                 y = torch.cat((y[:, :insert_idx, :], eso, y[:, insert_idx:, :]), dim=1)
         ar_token = y
-        ar_token = ar_token.reshape(int(B//16), -1, C) #**
+        ar_token = ar_token.reshape(int(B//8), -1, C) #**
 
         # apply Transformer blocks
         count = 0
@@ -615,7 +615,7 @@ class VisionMamba(nn.Module):
         ar_token = self.ar_norm(ar_token)
         ar_token = self.ar_pred(ar_token)
         B, N, C = ar_token.shape
-        ar_token = ar_token.reshape(int(B*16), -1, C) #**
+        ar_token = ar_token.reshape(int(B*8), -1, C) #**
         return ar_token
 
     def patchify(self, imgs):
