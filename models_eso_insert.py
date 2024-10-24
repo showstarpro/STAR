@@ -532,7 +532,8 @@ class VisionMamba(nn.Module):
         y = hidden_states.clone()
         for i in range(num_insert):
             eso = eso_tokens[:, i].unsqueeze(1).repeat(1, 16, 1)
-            insert_idx = (i + 1) * interval + i * eso.shape[1]
+            # insert_idx = (i + 1) * interval + i * eso.shape[1]
+            insert_idx = i * interval + i * eso.shape[1]
             if insert_idx <= (hidden_states.shape[1] + num_insert * 16):
                 y = torch.cat((y[:, :insert_idx, :], eso, y[:, insert_idx:, :]), dim=1) 
         # hidden_states = torch.cat([eso_tokens, hidden_states], dim=1)
