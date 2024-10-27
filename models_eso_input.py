@@ -377,7 +377,8 @@ class VisionMamba(nn.Module):
         self.eso_pos_embed = nn.Parameter(torch.zeros(1, 4, self.embed_dim), requires_grad=False)
 
         ## add eso for input 
-        self.eso_token = nn.Parameter(torch.zeros(1, 1, self.embed_dim))
+        # self.eso_token = nn.Parameter(torch.zeros(1, 1, self.embed_dim))
+        self.eso_token = nn.Parameter(torch.ones(1, 1, self.embed_dim))
 
         # original init
         self.patch_embed.apply(segm_init_weights)
