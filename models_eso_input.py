@@ -377,8 +377,8 @@ class VisionMamba(nn.Module):
         self.eso_pos_embed = nn.Parameter(torch.zeros(1, 4, self.embed_dim), requires_grad=False)
 
         ## add eso for input 
-        # self.eso_token = nn.Parameter(torch.zeros(1, 1, self.embed_dim))
-        self.eso_token = nn.Parameter(torch.ones(1, 1, self.embed_dim))
+        self.eso_token = nn.Parameter(torch.zeros(1, 1, self.embed_dim))
+        # self.eso_token = nn.Parameter(torch.ones(1, 1, self.embed_dim))
 
         # original init
         self.patch_embed.apply(segm_init_weights)
@@ -496,6 +496,10 @@ class VisionMamba(nn.Module):
 
         ## add eso_tokens
         eso_tokens = eso_tokens.repeat(1, 16, 1)
+        ## eso cluster identity matrix
+        diagonal_idx = torch.eye(4, dtype=torch.bool).flatten()
+        eso_tokens[:, diagonal_idx] = 1
+
         hidden_states = torch.cat([eso_tokens, hidden_states], dim=1)
 
 
@@ -595,6 +599,8 @@ class VisionMamba(nn.Module):
         target = rearrange(target, "b (h p1) (w p2) c -> b (h w) (p1 p2) c", p1=4, p2=4)
         target = target.reshape(B, -1, C)
         eso = self.eso_token.repeat(B, 16, 1) ## 多尝试 1) zero 2) 存在方差波动的，mean 聚类 
+        diagonal_idx = torch.eye(4, dtype=torch.bool).flatten() ## 单位矩阵
+        eso[:, diagonal_idx] = 1
         
         target = torch.cat([target, eso], dim=1)
         loss = (pred - target) ** 2
