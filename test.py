@@ -44,9 +44,9 @@ import models_pretrain
 
 model = models_pretrain.__dict__["arm_base_pz16"](norm_pix_loss=True).cuda()
 
-inputs = torch.randn(8, 3, 224, 224)
+inputs = torch.randn(8, 3, 192, 192)
 inputs = inputs.cuda()
 
-outs = model(inputs)
+outs = model(inputs).mean()
 
 print(outs)

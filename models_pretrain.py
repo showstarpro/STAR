@@ -504,15 +504,24 @@ class VisionMamba(nn.Module):
         target = target.reshape(B, H, W, C)
         target = rearrange(target, "b (h p1) (w p2) c -> b (h w) (p1 p2) c", p1=4, p2=4)
         target = target[:, 1:].reshape(B, -1, C)
+        length_all = target.shape[1]
+        target_a = target[:, :int(length_all//2), :]
+        target_f = target[:, int(length_all//2):, :]
+
+        loss_a = (pred[:, :int(length_all//2), :] - target_a) ** 2
+        loss_f = (pred[:, int(length_all//2):, :] - target_f) ** 2
         loss = (pred - target) ** 2
-        return loss
+
+        loss_a = loss_a.mean()
+        loss_f = loss_f.mean()
+        return loss, loss_a, loss_f
 
     def forward(self, x, inference_params=None):
         labels = x.clone()
         x = self.forward_features(x, inference_params)
         x = self.forward_decoder(x, self.dec_pos_embed)
-        loss = self.forward_loss(labels, x)
-        return loss.mean(-1).mean(0)
+        loss, loss_a, loss_f = self.forward_loss(labels, x)
+        return loss.mean(-1).mean(0), loss_a, loss_f
 
 @register_model
 def arm_base_pz16(pretrained=False, **kwargs):
