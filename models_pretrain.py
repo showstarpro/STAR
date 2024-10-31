@@ -391,7 +391,12 @@ class VisionMamba(nn.Module):
         # 196
         self.register_buffer("mask", self.mask_generate(9-1, 16))
     def mask_generate(self, segment, tokens_per_segment):
-        mask = torch.tril(torch.ones((segment, segment), dtype=torch.float))
+        mask_t = torch.tril(torch.ones((int(segment//2), int(segment//2)), dtype=torch.float))
+        mask_i = torch.ones((int(segment//2), int(segment//2)), dtype=torch.float)
+        mask = torch.cat([mask_t, mask_i], dim=0)
+        mask = torch.nn.functional.pad(mask, (0, 4))
+        #mask = torch.tril(torch.ones((segment, segment), dtype=torch.float))
+
         mask = mask.masked_fill(mask == 0, float('-inf')).masked_fill(mask == 1, 0)
         mask = torch.repeat_interleave(mask, repeats=tokens_per_segment, dim=0)
         mask = torch.repeat_interleave(mask, repeats=tokens_per_segment, dim=1)
