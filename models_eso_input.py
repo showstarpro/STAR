@@ -615,15 +615,16 @@ class VisionMamba(nn.Module):
         # diagonal_idx = torch.eye(4, dtype=torch.bool).flatten() ## 单位矩阵
         # eso[:, diagonal_idx] = 1
 
-        target = torch.cat([target, eso], dim=1)
+        # target = torch.cat([target, eso], dim=1)
+        pred = pred[:, :-16, :]
         loss_a = (pred[:, :1, :] - target[:, :1, :]) ** 2
-        loss_f = (pred[:, 1:, :] - target[:, 1:, :]) **2
+        # loss_f = (pred[:, 1:, :] - target[:, 1:, :]) **2
         ## tail-head
         # target = torch.cat([eso, target], dim=1)
         loss = (pred - target) ** 2
         loss_a = loss_a.mean()
-        loss_f = loss_f.mean()
-        return loss, loss_a, loss_f
+        # loss_f = loss_f.mean()
+        return loss, loss_a
     
     def eso_loss(self, features_eso):
         B, L, D, _ =features_eso.shape
@@ -657,12 +658,12 @@ class VisionMamba(nn.Module):
         features = self.forward_features(x, inference_params)
         pred = self.forward_decoder(features, self.dec_pos_embed)
 
-        loss, loss_a, loss_f = self.forward_loss(labels, pred)
+        loss, loss_a= self.forward_loss(labels, pred)
         loss = loss.mean(-1).mean(0).mean()
 
         # loss_eso = self.eso_loss(features_eso)
         # loss = loss + loss_eso
-        return loss, loss_a, loss_f
+        return loss, loss_a
 
 @register_model
 def arm_base_pz16(pretrained=False, **kwargs):
