@@ -406,7 +406,7 @@ class VisionMamba(nn.Module):
         )
         self.dec_block.apply(self.atten_init_weights)
         # 196
-        self.register_buffer("mask", self.mask_generate(40, 16)) #**
+        self.register_buffer("mask", self.mask_generate(80, 16)) #**
         # self.register_buffer("mask", self.mask_generate(8*9, 16))
     def mask_generate(self, segment, tokens_per_segment):
         mask = torch.tril(torch.ones((segment, segment), dtype=torch.float))
@@ -510,8 +510,8 @@ class VisionMamba(nn.Module):
         ## tail-head
         # hidden_states = torch.cat([hidden_states, eso_tokens], dim=1)
 
-        assert B % 4 == 0 #**
-        hidden_states = hidden_states.reshape(int(B/4), -1 , C) #**
+        assert B % 8 == 0 #**
+        hidden_states = hidden_states.reshape(int(B/8), -1 , C) #**
         #------------------------------
         features = []
         count=0
@@ -530,7 +530,7 @@ class VisionMamba(nn.Module):
         #------------------------------
         # extend the sequence legth
         batch_size, _, dim = features.shape
-        features = features.reshape(batch_size*4, -1, dim) #**
+        features = features.reshape(batch_size*8, -1, dim) #**
         #------------------------------
 
         # ### separate the eso_featrues
@@ -543,16 +543,16 @@ class VisionMamba(nn.Module):
         # features = features.reshape(B, 9, N//9, C)
         
         features = features.reshape(B, -1, C)
-        features = features.reshape(int(B//4), -1 , C) #**
+        features = features.reshape(int(B//8), -1 , C) #**
         B, N, C = features.shape
-        assert N==16*4*10 #**
+        assert N==16*8*10 #**
 
         return features.reshape(B, N, C//4, 4)
 
     def forward_decoder(self, latent_ar, decoder_pos_embed):
         # embed tokens
         B, N, C, depth = latent_ar.shape
-        B = B * 4 #**
+        B = B * 8 #**
 
         ar_token = self.ar_token + decoder_pos_embed
 
@@ -573,7 +573,7 @@ class VisionMamba(nn.Module):
         ar_token = torch.cat([ar_token, eso_token], dim=1)
         ## tail-head
         # ar_token = torch.cat([eso_token, ar_token], dim=1)
-        ar_token = ar_token.reshape(int(B//4), -1, C) #**
+        ar_token = ar_token.reshape(int(B//8), -1, C) #**
 
         # apply Transformer blocks
         count = 0
@@ -583,7 +583,7 @@ class VisionMamba(nn.Module):
         ar_token = self.ar_norm(ar_token)
         ar_token = self.ar_pred(ar_token)
         B, N, C = ar_token.shape
-        ar_token = ar_token.reshape(int(B*4), -1, C) #**
+        ar_token = ar_token.reshape(int(B*8), -1, C) #**
         return ar_token
 
     def patchify(self, imgs):
@@ -615,16 +615,16 @@ class VisionMamba(nn.Module):
         # diagonal_idx = torch.eye(4, dtype=torch.bool).flatten() ## 单位矩阵
         # eso[:, diagonal_idx] = 1
 
-        # target = torch.cat([target, eso], dim=1)
-        pred = pred[:, :-16, :]
-        loss_a = (pred[:, :1, :] - target[:, :1, :]) ** 2
+        target = torch.cat([target, eso], dim=1)
+        # pred = pred[:, :-16, :]
+        # loss_a = (pred[:, :1, :] - target[:, :1, :]) ** 2
         # loss_f = (pred[:, 1:, :] - target[:, 1:, :]) **2
         ## tail-head
         # target = torch.cat([eso, target], dim=1)
         loss = (pred - target) ** 2
-        loss_a = loss_a.mean()
+        # loss_a = loss_a.mean()
         # loss_f = loss_f.mean()
-        return loss, loss_a
+        return loss
     
     def eso_loss(self, features_eso):
         B, L, D, _ =features_eso.shape
@@ -658,12 +658,12 @@ class VisionMamba(nn.Module):
         features = self.forward_features(x, inference_params)
         pred = self.forward_decoder(features, self.dec_pos_embed)
 
-        loss, loss_a= self.forward_loss(labels, pred)
+        loss= self.forward_loss(labels, pred)
         loss = loss.mean(-1).mean(0).mean()
 
         # loss_eso = self.eso_loss(features_eso)
         # loss = loss + loss_eso
-        return loss, loss_a
+        return loss
 
 @register_model
 def arm_base_pz16(pretrained=False, **kwargs):

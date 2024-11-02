@@ -38,10 +38,10 @@ def train_one_epoch(model: torch.nn.Module,
 
         samples = samples.to(device, non_blocking=True)
         with torch.cuda.amp.autocast(dtype=torch.bfloat16):
-            loss_pre, loss_a= model(samples)
+            loss_pre= model(samples)
         loss = loss_pre
         loss_value = loss.item()
-        loss_a_value = loss_a.item()
+        # loss_a_value = loss_a.item()
         # loss_f_value = loss_f.item()
 
         if not math.isfinite(loss_value):
@@ -57,14 +57,14 @@ def train_one_epoch(model: torch.nn.Module,
         torch.cuda.synchronize()
 
         metric_logger.update(loss=loss_value)
-        metric_logger.update(loss_a=loss_a_value)
+        # metric_logger.update(loss_a=loss_a_value)
         # metric_logger.update(loss_f=loss_f_value)
 
         lr = optimizer.param_groups[0]["lr"]
         metric_logger.update(lr=lr)
 
         loss_value_reduce = misc.all_reduce_mean(loss_value)
-        loss_a_value_reduce = misc.all_reduce_mean(loss_a_value)
+        # loss_a_value_reduce = misc.all_reduce_mean(loss_a_value)
         # loss_f_value_reduce = misc.all_reduce_mean(loss_f_value)
         if log_writer is not None and (data_iter_step + 1) % accum_iter == 0:
             """ We use epoch_1000x as the x-axis in tensorboard.
@@ -74,7 +74,7 @@ def train_one_epoch(model: torch.nn.Module,
             log_writer.add_scalar('train_loss', loss_value_reduce, epoch_1000x)
             log_writer.add_scalar('lr', lr, epoch_1000x)
 
-            log_writer.add_scalar('train_loss_a', loss_a_value_reduce, epoch_1000x)
+            # log_writer.add_scalar('train_loss_a', loss_a_value_reduce, epoch_1000x)
             # log_writer.add_scalar('train_loss_f', loss_f_value_reduce, epoch_1000x)
 
 
