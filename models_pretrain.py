@@ -487,6 +487,20 @@ class VisionMamba(nn.Module):
         x = torch.einsum('nchpwq->nhwpqc', x)
         x = x.reshape(shape=(imgs.shape[0], h * w, p ** 2 * 3))
         return x
+    
+    def unpatchify(self, x):
+        """
+        x: (N, L, patch_size**2 *3)
+        imgs: (N, 3, H, W)
+        """
+        p = self.patch_embed.patch_size[0]
+        h = w = int(x.shape[1]**.5)
+        assert h * w == x.shape[1]
+        
+        x = x.reshape(shape=(x.shape[0], h, w, p, p, 3))
+        x = torch.einsum('nhwpqc->nchpwq', x)
+        imgs = x.reshape(shape=(x.shape[0], 3, h * p, h * p))
+        return imgs
 
     def forward_loss(self, imgs, pred):
         target = self.patchify(imgs)
@@ -507,7 +521,7 @@ class VisionMamba(nn.Module):
         x = self.forward_features(x, inference_params)
         x = self.forward_decoder(x, self.dec_pos_embed)
         loss = self.forward_loss(labels, x)
-        return loss.mean(-1).mean(0)
+        return loss.mean(-1).mean(0), x
 
 @register_model
 def arm_base_pz16(pretrained=False, **kwargs):
