@@ -29,6 +29,16 @@ import models_eso_input
 from engine_pretrain import train_one_epoch
 
 
+class MultiAugmentation:
+    def __init__(self, transform, num_augmentations=1):
+        self.transform = transform
+        self.num_augmentations = num_augmentations
+
+    def __call__(self, img):
+        augmented_images = [self.transform(img) for _ in range(self.num_augmentations)]
+        return augmented_images
+
+
 def get_args_parser():
     parser = argparse.ArgumentParser('ARM pre-training', add_help=False)
     parser.add_argument('--batch_size', default=64, type=int,
@@ -119,7 +129,8 @@ def main(args):
             transforms.RandomHorizontalFlip(),
             transforms.ToTensor(),
             transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])])
-    dataset_train = datasets.ImageFolder(os.path.join(args.data_path, 'train'), transform=transform_train)
+    multi_augmentation_transform = MultiAugmentation(transform_train, num_augmentations=4)
+    dataset_train = datasets.ImageFolder(os.path.join(args.data_path, 'train'), transform=multi_augmentation_transform)
     print(dataset_train)
 
     if True:  # args.distributed:

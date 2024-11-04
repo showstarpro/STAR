@@ -42,7 +42,9 @@ def build_transform(is_train, args):
             mean=mean,
             std=std,
         )
-        return transform
+
+        multi_augmentation_transform = MultiAugmentation(transform, num_augmentations=4)
+        return multi_augmentation_transform
 
     # eval transform
     t = []
@@ -59,3 +61,13 @@ def build_transform(is_train, args):
     t.append(transforms.ToTensor())
     t.append(transforms.Normalize(mean, std))
     return transforms.Compose(t)
+
+
+class MultiAugmentation:
+    def __init__(self, transform, num_augmentations=1):
+        self.transform = transform
+        self.num_augmentations = num_augmentations
+
+    def __call__(self, img):
+        augmented_images = [self.transform(img) for _ in range(self.num_augmentations)]
+        return augmented_images

@@ -36,7 +36,13 @@ def train_one_epoch(model: torch.nn.Module,
         if data_iter_step % accum_iter == 0:
             lr_sched.adjust_learning_rate(optimizer, data_iter_step / len(data_loader) + epoch, args)
 
-        samples = samples.to(device, non_blocking=True)
+        inputs = torch.cat(samples, dim=0)
+        L, C, H, W = inputs.shape
+        inputs = inputs.reshape(4, L//4, C, H, W)
+        inputs = inputs.permute(1, 0, 2, 3, 4)
+        inputs = inputs.reshape(-1, C, H, W)
+
+        samples = inputs.to(device, non_blocking=True)
         with torch.cuda.amp.autocast(dtype=torch.bfloat16):
             loss_pre = model(samples)
         loss = loss_pre
