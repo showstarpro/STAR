@@ -360,14 +360,23 @@ class ARM(nn.Module):
         B, M, _ = x.shape
 
         cls_token = self.cls_token.expand(B, -1, -1)
-        token_position = M // 2
-        # add cls token in the middle
-        x = torch.cat((x[:, :token_position, :], cls_token, x[:, token_position:, :]), dim=1)
+
+        # double input 
+        x = torch.cat([x, cls_token], dim=1)
         x = x + self.pos_embed
+        x = torch.cat([x, x[:, :-1]], dim=1)
+
+        B, L, _ = x.shape
+        token_position = L // 2
+        # # add cls token in the middle
+        # x = torch.cat((x[:, :token_position, :], cls_token, x[:, token_position:, :]), dim=1)
+        # x = x + self.pos_embed
+
         x = self.pos_drop(x)
         # mamba impl
         residual = None
         hidden_states = x
+
         for layer in self.layers:
             # rope about
             if self.if_rope:
