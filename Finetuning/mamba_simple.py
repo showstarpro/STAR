@@ -298,7 +298,7 @@ class Mamba(nn.Module):
                     delta_softplus=True,
                 )    
             elif self.bimamba_type == "v3":
-
+                
                 A_b = -torch.exp(self.A_b_log.float())
                 out = mamba_inner_fn_no_out_proj(
                     xz,
@@ -326,13 +326,24 @@ class Mamba(nn.Module):
                     delta_bias=self.dt_proj_b.bias.float(),
                     delta_softplus=True,
                 )
+                # double input
                 B, D, L = xz.shape
                 token_position = L//2
-                cls, xc = (xz[:, :, token_position:token_position+1],
-                           torch.cat([xz[:, :, :token_position], xz[:, :, token_position+1:]], dim=-1))
-                xc = xc.reshape(B, D, int(np.sqrt(L)), int(np.sqrt(L)))
-                xc = xc.permute(0,1,3,2).reshape(B, D, -1)
-                xc = torch.cat((xc[:, :, :token_position], cls, xc[:, :, token_position:]), dim=-1)
+                cls = xz[:, :, token_position:token_position+1]
+                xc_a = xz[:, :, :token_position]
+                xc_b = xz[:, :, token_position+1:]
+
+
+                B_a, D_a, L_a = xc_a.shape
+                xc_a = xc_a.reshape(B_a, D_a, int(np.sqrt(L_a)), int(np.sqrt(L_a)))
+                xc_a = xc_a.permute(0,1,3,2).reshape(B_a, D_a, -1)
+
+                B_b, D_b, L_b = xc_b.shape
+                xc_b = xc_b.reshape(B_b, D_b, int(np.sqrt(L_b)), int(np.sqrt(L_b)))
+                xc_b = xc_b.permute(0,1,3,2).reshape(B_b, D_b, -1)
+
+
+                xc = torch.cat((xc_a, cls, xc_b), dim=-1)
                 A_c = -torch.exp(self.A_c_log.float())
                 out_c = mamba_inner_fn_no_out_proj(
                     xc,
@@ -373,11 +384,18 @@ class Mamba(nn.Module):
                 #     out_c_b = out_c.flip([-1])
                 # print(xz.mean(), out.mean(), out_b.mean(), out_c.mean(), out_c_b.mean())
                 out_c = out_c + out_c_b.flip([-1])
-                cls, out_c = (out_c[:, :, token_position:token_position + 1],
-                           torch.cat([out_c[:, :, :token_position], out_c[:, :, token_position + 1:]], dim=-1))
-                out_c = out_c.reshape(B, self.d_inner, int(np.sqrt(L)), int(np.sqrt(L)))
-                out_c = out_c.permute(0, 1, 3, 2).reshape(B, self.d_inner, -1)
-                out_c = torch.cat((out_c[:, :, :token_position], cls, out_c[:, :, token_position:]), dim=-1)
+                # double input
+                cls = out_c[:, :, token_position:token_position + 1]
+                out_c_a = out_c[:, :, :token_position]
+                out_c_b = out_c[:, :, token_position + 1:]
+
+                out_c_a = out_c_a.reshape(B_a, self.d_inner, int(np.sqrt(L_a)), int(np.sqrt(L_a)))
+                out_c_a = out_c_a.permute(0, 1, 3, 2).reshape(B_a, self.d_inner, -1)
+
+                out_c_b = out_c_b.reshape(B_b, self.d_inner, int(np.sqrt(L_b)), int(np.sqrt(L_b)))
+                out_c_b = out_c_b.permute(0, 1, 3, 2).reshape(B_b, self.d_inner, -1)
+
+                out_c = torch.cat((out_c_a, cls, out_c_b), dim=-1)
                 out = out + out_b.flip([-1])
                 out = F.linear(rearrange((out+out_c)/4.,
                                          "b d l -> b l d"),
