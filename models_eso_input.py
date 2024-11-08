@@ -611,7 +611,8 @@ class VisionMamba(nn.Module):
         target = target.reshape(B, H, W, C)
         target = rearrange(target, "b (h p1) (w p2) c -> b (h w) (p1 p2) c", p1=4, p2=4)
         target = target.reshape(B, -1, C)
-        eso = self.eso_token.repeat(B, 16, 1) ## 多尝试 1) zero 2) 存在方差波动的，mean 聚类 
+        _, _, D = target.shape
+        eso = torch.zeros(B, 16, D).to(target.device) ## 多尝试 1) zero 2) 存在方差波动的，mean 聚类 
         diagonal_idx = torch.eye(4, dtype=torch.bool).flatten() ## 单位矩阵
         eso[:, diagonal_idx] = 1
 
