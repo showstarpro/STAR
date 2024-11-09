@@ -42,7 +42,7 @@ def get_args_parser():
     parser.add_argument('--model', default='arm_base_pz16', type=str, metavar='MODEL',
                         help='Name of model to train')
 
-    parser.add_argument('--input_size', default=192, type=int,
+    parser.add_argument('--input_size', default=384, type=int,
                         help='images input size')
 
 
@@ -61,7 +61,7 @@ def get_args_parser():
     parser.add_argument('--min_lr', type=float, default=0., metavar='LR',
                         help='lower lr bound for cyclic schedulers that hit 0')
 
-    parser.add_argument('--warmup_epochs', type=int, default=40, metavar='N',
+    parser.add_argument('--warmup_epochs', type=int, default=5, metavar='N',
                         help='epochs to warmup LR')
 
     # Dataset parameters

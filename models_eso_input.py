@@ -406,7 +406,7 @@ class VisionMamba(nn.Module):
         )
         self.dec_block.apply(self.atten_init_weights)
         # 196
-        self.register_buffer("mask", self.mask_generate(40, 16)) #**
+        self.register_buffer("mask", self.mask_generate(4*37, 16)) #**
         # self.register_buffer("mask", self.mask_generate(4*9, 16))
     def mask_generate(self, segment, tokens_per_segment):
         mask = torch.tril(torch.ones((segment, segment), dtype=torch.float))
@@ -452,6 +452,7 @@ class VisionMamba(nn.Module):
 
     def forward_features(self, x, inference_params=None):
         # taken from https://github.com/rwightman/pytorch-image-models/blob/master/timm/models/vision_transformer.py
+        
         x = self.patch_embed(x)
 
         B, _, _ = x.shape
@@ -539,13 +540,13 @@ class VisionMamba(nn.Module):
         # features = features[:, :-1]
 
         B, N, C = features.shape
-        features = features.reshape(B, 10, N//10, C)
+        features = features.reshape(B, 37, N//37, C)
         # features = features.reshape(B, 9, N//9, C)
         
         features = features.reshape(B, -1, C)
         features = features.reshape(int(B//4), -1 , C) #**
         B, N, C = features.shape
-        assert N==16*4*10 #**
+        assert N==16*4*37 #**
 
         return features.reshape(B, N, C//4, 4)
 
@@ -687,6 +688,15 @@ def arm_large_pz16(pretrained=False, **kwargs):
 def arm_huge_pz16(pretrained=False, **kwargs):
     model = VisionMamba(
         patch_size=16, img_size=192, embed_dim=1536, depth=24, dec_embed_dim=512, rms_norm=True, residual_in_fp32=True, fused_add_norm=True,
+        if_abs_pos_embed=True, bimamba_type="None", **kwargs)
+    model.default_cfg = _cfg()
+    return model
+
+
+@register_model
+def arm_base_pz16_size(pretrained=False, **kwargs):
+    model = VisionMamba(
+        patch_size=16, img_size=384, embed_dim=768, depth=12, dec_embed_dim=512, rms_norm=True, residual_in_fp32=True, fused_add_norm=True,
         if_abs_pos_embed=True, bimamba_type="None", **kwargs)
     model.default_cfg = _cfg()
     return model
