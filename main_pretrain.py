@@ -94,6 +94,8 @@ def get_args_parser():
     parser.add_argument('--dist_url', default='env://',
                         help='url used to set up distributed training')
 
+    parser.add_argument('--cont', default='',
+                    help='continue from checkpoint')
 
     return parser
 
@@ -173,6 +175,14 @@ def main(args):
     optimizer = torch.optim.AdamW(param_groups, lr=args.lr, betas=(0.9, 0.95))
     print(optimizer)
     loss_scaler = NativeScaler()
+
+    if args.cont:
+        checkpoint = torch.load(args.cont, map_location='cpu')
+        checkpoint['model'].pop("pos_embed")
+        checkpoint['model'].pop("dec_pos_embed")
+        checkpoint['model'].pop("mask")
+        model_without_ddp.load_state_dict(checkpoint['model'], strict=False)
+
 
     misc.load_model(args=args, model_without_ddp=model_without_ddp, optimizer=optimizer, loss_scaler=loss_scaler)
 
